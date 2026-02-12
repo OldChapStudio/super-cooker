@@ -1,257 +1,346 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useAuth from "../hooks/useAuth";
-import { loginWithGoogle, logout } from "../services/auth.service";
 import { getRecipes } from "../services/recipes.service";
 
 export default function Home() {
-  const { user, loading } = useAuth();
+  const { user, login, logout } = useAuth();
   const [recipes, setRecipes] = useState([]);
+  const [code, setCode] = useState("");
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchRecipes = async () => {
-      const data = await getRecipes();
-      setRecipes(data);
-    };
-    fetchRecipes();
-  }, []);
+    if (user) fetchRecipes();
+  }, [user]);
 
-  const filteredRecipes = useMemo(() => {
-    return recipes.filter((r) =>
-      r.title.toLowerCase().includes(search.toLowerCase())
+  const fetchRecipes = async () => {
+    const data = await getRecipes();
+    setRecipes(data);
+  };
+
+  const handleLogin = () => {
+    const success = login(code);
+    if (!success) alert("Code incorrect");
+  };
+
+  /* ================= LOGIN ================= */
+
+  if (!user) {
+    return (
+      <div style={styles.loginPage}>
+        <div style={styles.loginCard}>
+          <div style={styles.logo}>🍳</div>
+          <h1 style={styles.appTitle}>Super Cooker</h1>
+
+          <input
+            type="password"
+            placeholder="Code d’accès"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            style={styles.codeInput}
+          />
+
+          <button onClick={handleLogin} style={styles.loginButton}>
+            Se connecter
+          </button>
+        </div>
+      </div>
     );
-  }, [recipes, search]);
+  }
 
-  if (loading) return <div style={{ padding: 40 }}>Chargement...</div>;
+  /* ================= FILTRAGE ================= */
+
+  const filteredRecipes = recipes
+    .filter((r) =>
+      r.title.toLowerCase().includes(search.toLowerCase())
+    )
+    .filter((r) =>
+      filter === "all" ? true : r.authorName === filter
+    );
+
+  /* ================= APP ================= */
 
   return (
     <div style={styles.page}>
       <div style={styles.container}>
         {/* HEADER */}
-        <div style={styles.header}>
-          <div style={styles.logoRow}>
-            <div style={styles.logo}>👨‍🍳</div>
-            <h1 style={styles.appTitle}>Super Cooker</h1>
-          </div>
+       <div style={styles.header}>
+  <div>
+    <h1 style={styles.title}>Super Cooker</h1>
+    <p style={styles.subtitle}>Bonjour {user.name}</p>
+  </div>
 
-          {!user ? (
-            <button style={styles.googleButton} onClick={loginWithGoogle}>
-              <img
-                src="https://www.svgrepo.com/show/475656/google-color.svg"
-                alt="google"
-                style={styles.googleIcon}
-              />
-              Se connecter avec Google
-            </button>
-          ) : (
-            <div style={styles.userRow}>
-              <p style={styles.welcome}>
-                Bienvenue <strong>{user.displayName}</strong>
-              </p>
-              <button style={styles.logoutButton} onClick={logout}>
-                Déconnexion
-              </button>
-            </div>
-          )}
+  <div style={styles.headerActions}>
+    {user.role === "admin" && (
+      <span style={styles.adminBadge}>ADMIN</span>
+    )}
+
+    <button
+      onClick={() => navigate("/recipe/new")}
+      style={styles.addButton}
+    >
+      ＋
+    </button>
+  </div>
+</div>
+
+
+        {/* SEARCH */}
+        <input
+          type="text"
+          placeholder="🔎 Rechercher une recette..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={styles.search}
+        />
+
+        {/* FILTER */}
+        <div style={styles.filterRow}>
+          <button style={styles.filterBtn} onClick={() => setFilter("all")}>Toutes</button>
+          <button style={styles.filterBtn} onClick={() => setFilter("PA")}>PA</button>
+          <button style={styles.filterBtn} onClick={() => setFilter("Mélanie")}>Mélanie</button>
+          <button style={styles.filterBtn} onClick={() => setFilter("Maman")}>Maman</button>
         </div>
 
-        {user && (
-          <>
-            {/* ACTIONS */}
-            <div style={styles.actionRow}>
-              <button
-                onClick={() => navigate("/recipe/new")}
-                style={styles.addButton}
-              >
-                + Ajouter une recette
-              </button>
-
-              {/* SEARCH */}
-              <div style={styles.searchBox}>
-                🔍
-                <input
-                  placeholder="Rechercher une recette..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  style={styles.searchInput}
-                />
+        {/* GRID */}
+        <div style={styles.grid}>
+          {filteredRecipes.map((recipe) => (
+            <div
+              key={recipe.id}
+              style={styles.card}
+              onClick={() => navigate(`/recipe/${recipe.id}`)}
+            >
+              <img
+                src={recipe.photo}
+                alt={recipe.title}
+                style={styles.image}
+              />
+              <div style={styles.cardTitle}>
+                {recipe.title}
               </div>
             </div>
-
-            {/* GRID */}
-            <div style={styles.grid}>
-              {filteredRecipes.map((recipe) => (
-                <div
-                  key={recipe.id}
-                  style={styles.card}
-                  onClick={() => navigate(`/recipe/${recipe.id}`)}
-                >
-                  <img
-                    src={
-                      recipe.photo ||
-                      "https://via.placeholder.com/600x400?text=Recette"
-                    }
-                    alt={recipe.title}
-                    style={styles.image}
-                  />
-                  <div style={styles.cardContent}>
-                    <h3 style={styles.cardTitle}>{recipe.title}</h3>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
+          ))}
+        </div>
       </div>
+
+  
+
+      {/* LOGOUT */}
+      <button onClick={logout} style={styles.logout}>
+        Déconnexion
+      </button>
     </div>
   );
 }
 
-
 /* ================= STYLES ================= */
 
 const styles = {
-  page: {
-    background: "#f7f8fa",
-    minHeight: "100vh",
-    padding: "60px 20px",
-    fontFamily: "Poppins, sans-serif"
-  },
+  /* PAGE */
 
-  container: {
-    maxWidth: 1200,
-    margin: "0 auto"
-  },
+page: {
+  background: "#f6f7fb",
+  minHeight: "100vh",
+  fontFamily: "Inter, sans-serif",
+  paddingBottom: "120px",
+  position: "relative",   // IMPORTANT
+  maxWidth: "480px",
+  margin: "0 auto"
+},
 
-  header: {
-    marginBottom: 50
-  },
 
-  logoRow: {
+container: {
+  padding: "20px"
+},
+
+
+  /* ================= LOGIN ================= */
+
+  loginPage: {
+    background: "#f6f7fb",
+    height: "100vh",
     display: "flex",
     alignItems: "center",
-    gap: 16
+    justifyContent: "center"
+  },
+
+  loginCard: {
+    background: "white",
+    padding: "40px",
+    borderRadius: "24px",
+    boxShadow: "0 20px 60px rgba(0,0,0,0.08)",
+    textAlign: "center",
+    width: "90%",
+    maxWidth: "380px"
   },
 
   logo: {
-    fontSize: 40
+    fontSize: "60px"
   },
 
   appTitle: {
-    fontSize: 42,
-    fontWeight: 800,
-    margin: 0,
-    color: "#111"
+    margin: "10px 0 30px",
+    color: "#1e1e1e",
+    fontWeight: 700
   },
 
-  googleButton: {
-    marginTop: 30,
-    display: "flex",
-    alignItems: "center",
-    gap: 12,
-    padding: "14px 22px",
-    borderRadius: 16,
+  codeInput: {
+    width: "100%",
+    padding: "14px",
+    borderRadius: "14px",
     border: "1px solid #e4e7ec",
-    background: "white",
-    cursor: "pointer",
-    fontWeight: 600,
-    boxShadow: "0 10px 30px rgba(0,0,0,0.05)"
+    marginBottom: "20px",
+    boxSizing: "border-box",
+    fontSize: "15px"
   },
 
-  googleIcon: {
-    width: 20
-  },
-
-  userRow: {
-    marginTop: 20,
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center"
-  },
-
-  welcome: {
-    margin: 0,
-    color: "#333"
-  },
-
-  logoutButton: {
-    padding: "10px 16px",
-    borderRadius: 12,
-    border: "none",
-    background: "#111",
-    color: "white",
-    cursor: "pointer"
-  },
-
-  actionRow: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 40,
-    flexWrap: "wrap",
-    gap: 20
-  },
-
-  addButton: {
-    padding: "14px 24px",
-    borderRadius: 16,
+  loginButton: {
+    width: "100%",
+    padding: "14px",
+    borderRadius: "14px",
     border: "none",
     background: "#ff7a18",
     color: "white",
-    fontWeight: 700,
-    cursor: "pointer",
-    boxShadow: "0 10px 25px rgba(255,122,24,0.3)"
+    fontWeight: 600,
+    fontSize: "15px",
+    cursor: "pointer"
   },
 
-  searchBox: {
+  /* ================= HEADER ================= */
+
+  header: {
     display: "flex",
+    justifyContent: "space-between",
     alignItems: "center",
-    gap: 8,
-    background: "white",
-    padding: "12px 16px",
-    borderRadius: 16,
-    border: "1px solid #e4e7ec",
-    minWidth: 260
+    marginBottom: "20px"
   },
 
-  searchInput: {
-    border: "none",
-    outline: "none",
-    fontSize: 14,
-    width: "100%"
+  title: {
+    margin: 0,
+    fontSize: "26px",
+    fontWeight: 700,
+    color: "#1e1e1e"
   },
+
+  subtitle: {
+    margin: 0,
+    color: "#6b7280",
+    fontSize: "14px"
+  },
+
+  adminBadge: {
+    background: "#2563EB",
+    color: "white",
+    padding: "6px 12px",
+    borderRadius: "20px",
+    fontSize: "12px",
+    fontWeight: 600
+  },
+
+  /* ================= SEARCH ================= */
+
+  search: {
+    width: "100%",
+    padding: "14px 18px",
+    borderRadius: "14px",
+    border: "1px solid #e5e7eb",
+    marginBottom: "16px",
+    boxSizing: "border-box",
+    fontSize: "15px",
+    background: "white"
+  },
+
+  /* ================= FILTER ================= */
+
+  filterRow: {
+    display: "flex",
+    gap: "10px",
+    overflowX: "auto",
+    marginBottom: "20px",
+    paddingBottom: "4px"
+  },
+
+  filterBtn: {
+    padding: "8px 16px",
+    borderRadius: "20px",
+    border: "none",
+    background: "#e5e7eb",
+    color: "#1e1e1e",
+    fontWeight: 500,
+    cursor: "pointer",
+    whiteSpace: "nowrap"
+  },
+
+  /* ================= GRID ================= */
 
   grid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-    gap: 30
+    gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
+    gap: "18px"
   },
 
   card: {
-    background: "white",
-    borderRadius: 24,
+    background: "#fff",
+    borderRadius: "20px",
     overflow: "hidden",
     cursor: "pointer",
-    boxShadow: "0 15px 40px rgba(0,0,0,0.08)",
-    transition: "0.3s ease"
+    boxShadow: "0 10px 25px rgba(0,0,0,0.06)",
+    display: "flex",
+    flexDirection: "column",
+    transition: "transform 0.15s ease"
   },
 
   image: {
     width: "100%",
-    height: 220,
+    height: "160px",
     objectFit: "cover"
   },
 
-  cardContent: {
-    padding: 20
+  cardTitle: {
+    padding: "14px 16px",
+    fontWeight: 600,
+    fontSize: "15px",
+    color: "#1e1e1e"
   },
 
-  cardTitle: {
-    margin: 0,
-    fontSize: 18,
-    fontWeight: 700,
-    color: "#111"
+  /* ================= FLOATING BUTTON ================= */
+
+headerActions: {
+  display: "flex",
+  alignItems: "center",
+  gap: "12px"
+},
+
+addButton: {
+  width: "44px",
+  height: "44px",
+  borderRadius: "12px",
+  border: "none",
+  background: "#ff7a18",
+  color: "white",
+  fontSize: "22px",
+  fontWeight: "bold",
+  cursor: "pointer",
+  boxShadow: "0 6px 18px rgba(255,122,24,0.35)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center"
+},
+
+
+  /* ================= LOGOUT ================= */
+
+  logout: {
+    position: "fixed",
+    bottom: "20px",
+    left: "20px",
+    background: "transparent",
+    border: "none",
+    color: "#6b7280",
+    fontSize: "14px",
+    cursor: "pointer"
   }
 };

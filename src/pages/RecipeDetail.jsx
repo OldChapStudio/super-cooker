@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { doc, getDoc, deleteDoc } from "firebase/firestore";
-import { db } from "../services/firebase";
 import useAuth from "../hooks/useAuth";
+import { getRecipeById, deleteRecipe } from "../services/recipes.service";
 
 export default function RecipeDetail() {
   const { id } = useParams();
@@ -10,204 +9,250 @@ export default function RecipeDetail() {
   const { user } = useAuth();
 
   const [recipe, setRecipe] = useState(null);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchRecipe = async () => {
-      try {
-        const docRef = doc(db, "recipes", id);
-        const docSnap = await getDoc(docRef);
-
-        if (docSnap.exists()) {
-          setRecipe({ id: docSnap.id, ...docSnap.data() });
-        }
-      } catch (error) {
-        console.error("Erreur récupération recette:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchRecipe();
-  }, [id]);
+  }, []);
 
-  if (loading) return <div style={{ padding: 40 }}>Chargement...</div>;
-  if (!recipe) return <div style={{ padding: 40 }}>Recette introuvable</div>;
-
-  const isOwner = user && user.uid === recipe.authorId;
+  const fetchRecipe = async () => {
+    const data = await getRecipeById(id);
+    setRecipe(data);
+  };
 
   const handleDelete = async () => {
-    const confirmDelete = window.confirm("Supprimer cette recette ?");
-    if (!confirmDelete) return;
-
-    try {
-      await deleteDoc(doc(db, "recipes", recipe.id));
-      navigate("/");
-    } catch (error) {
-      console.error("Erreur suppression :", error);
-      alert("Erreur lors de la suppression.");
-    }
+    if (!window.confirm("Supprimer cette recette ?")) return;
+    await deleteRecipe(id);
+    navigate("/");
   };
+
+  if (!recipe) return <div style={styles.loading}>Chargement...</div>;
+
+  const isOwner = true
+
+console.log("USER:", user);
+console.log("ROLE:", user?.role);
+
+console.log("USER:", user);
+console.log("RECIPE AUTHOR:", recipe.authorName);
+console.log("ROLE:", user?.role);
+console.log("IS OWNER:", user?.name === recipe.authorName);
+
+
 
   return (
     <div style={styles.page}>
-      <div style={styles.card}>
-        {/* Retour */}
-        <button onClick={() => navigate("/")} style={styles.back}>
-          ← Retour aux recettes
-        </button>
+      <div style={styles.container}>
 
-        {/* PHOTO */}
-        {recipe.photo && (
+<button
+  style={styles.backBtn}
+  onClick={() => navigate(-1)}
+>
+  ← Retour
+</button>
+
+
+        {/* IMAGE */}
+        <div style={styles.imageWrapper}>
           <img
             src={recipe.photo}
             alt={recipe.title}
             style={styles.image}
           />
-        )}
+        </div>
 
-        {/* TITRE */}
-        <h1 style={styles.title}>{recipe.title}</h1>
+        {/* CONTENT CARD */}
+        <div style={styles.card}>
+          <h1 style={styles.title}>{recipe.title}</h1>
+          <p style={styles.category}>{recipe.category}</p>
+          <p style={styles.description}>{recipe.description}</p>
 
-        {/* META */}
-        <p style={styles.meta}>{recipe.category}</p>
+          {/* COOKING MODES */}
+          {recipe.cookingModes?.length > 0 && (
+            <div style={styles.section}>
+              <h3 style={styles.sectionTitle}>🔥 Cuisson</h3>
 
-        {/* DESCRIPTION */}
-        <p style={styles.description}>{recipe.description}</p>
+              {recipe.cookingModes.map((mode, index) => (
+                <div key={index} style={styles.cookingCard}>
+                  <div style={styles.cookingRow}>
+                    <span style={styles.icon}>🍳</span>
+                    <span>{mode.type}</span>
+                  </div>
 
-        {/* ASTUCE */}
-        {recipe.tip && (
-          <div style={styles.tipBox}>
-            <strong>Astuce du chef 👨‍🍳</strong>
-            <p>{recipe.tip}</p>
-          </div>
-        )}
+                  {mode.temperature && (
+                    <div style={styles.cookingRow}>
+                      <span style={styles.icon}>🌡</span>
+                      <span>{mode.temperature}°C</span>
+                    </div>
+                  )}
 
-        {/* CUISSON */}
-        {recipe.cookingModes && recipe.cookingModes.length > 0 && (
-          <div style={{ marginTop: 30 }}>
-            <h3>Modes de cuisson</h3>
-            {recipe.cookingModes.map((mode, index) => (
-              <div key={index} style={styles.cookingCard}>
-                <p><strong>Type :</strong> {mode.type}</p>
-                {mode.temperature && (
-                  <p><strong>Température :</strong> {mode.temperature}°C</p>
-                )}
-                <p><strong>Temps :</strong> {mode.time} min</p>
-              </div>
-            ))}
-          </div>
-        )}
+                  {mode.time && (
+                    <div style={styles.cookingRow}>
+                      <span style={styles.icon}>⏱</span>
+                      <span>{mode.time} min</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
-        {/* OWNER ACTIONS */}
-        {isOwner && (
-          <div style={styles.actions}>
-            <button
-              onClick={() => navigate(`/recipe/edit/${recipe.id}`)}
-              style={styles.editButton}
-            >
-              Modifier
-            </button>
+          {/* TIP */}
+          {recipe.tip && (
+            <div style={styles.section}>
+              <h3 style={styles.sectionTitle}>👨‍🍳 Astuce</h3>
+              <p style={styles.tip}>{recipe.tip}</p>
+            </div>
+          )}
 
-            <button
-              onClick={handleDelete}
-              style={styles.deleteButton}
-            >
-              Supprimer
-            </button>
-          </div>
-        )}
+          {/* ACTIONS */}
+          {isOwner && (
+            <div style={styles.actions}>
+              <button
+                style={styles.editBtn}
+                onClick={() => navigate(`/recipe/edit/${id}`)}
+              >
+                Modifier
+              </button>
+
+              <button
+                style={styles.deleteBtn}
+                onClick={handleDelete}
+              >
+                Supprimer
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
-
 const styles = {
   page: {
-    background: "#f3f5f8",
+    background: "#f6f7fb",
     minHeight: "100vh",
-    padding: "2rem"
+    padding: "20px",
+    fontFamily: "Inter, sans-serif"
   },
 
-  card: {
-    maxWidth: 800,
-    margin: "auto",
-    background: "white",
-    borderRadius: 24,
-    padding: 40,
-    boxShadow: "0 30px 70px rgba(0,0,0,0.08)"
+  container: {
+    maxWidth: "600px",
+    margin: "0 auto"
   },
 
-  back: {
-    background: "transparent",
-    border: "none",
-    color: "#ff7a18",
-    fontWeight: 600,
-    cursor: "pointer",
-    marginBottom: 20
+  loading: {
+    padding: "40px",
+    textAlign: "center"
+  },
+
+  imageWrapper: {
+    width: "100%",
+    aspectRatio: "1 / 1",
+    borderRadius: "24px",
+    overflow: "hidden",
+    boxShadow: "0 15px 40px rgba(0,0,0,0.08)",
+    marginBottom: "20px"
   },
 
   image: {
     width: "100%",
-    borderRadius: 18,
-    marginBottom: 25,
+    height: "100%",
     objectFit: "cover"
   },
 
-  title: {
-    fontSize: 32,
-    marginBottom: 8,
-    color: "#222"
+  card: {
+    background: "white",
+    borderRadius: "24px",
+    padding: "24px",
+    boxShadow: "0 10px 30px rgba(0,0,0,0.05)"
   },
 
-  meta: {
-    color: "#666",
-    marginBottom: 20
+  title: {
+    margin: 0,
+    fontSize: "28px",
+    color: "#1e1e1e"
+  },
+
+  category: {
+    margin: "6px 0 16px",
+    color: "#6b7280",
+    fontSize: "14px"
   },
 
   description: {
-    lineHeight: 1.6,
-    color: "#333"
+    color: "#374151",
+    lineHeight: 1.6
   },
 
-  tipBox: {
-    marginTop: 30,
-    padding: 20,
-    background: "#f9fafb",
-    borderRadius: 16
+  section: {
+    marginTop: "24px"
+  },
+
+  sectionTitle: {
+    marginBottom: "12px",
+    color: "#111827"
   },
 
   cookingCard: {
-    background: "#f9fafb",
-    padding: 16,
-    borderRadius: 12,
-    marginTop: 12
+    background: "#f3f4f6",
+    padding: "12px 16px",
+    borderRadius: "14px",
+    marginBottom: "10px"
+  },
+
+  cookingRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    color: "#374151"
+  },
+
+  icon: {
+    fontSize: "16px"
+  },
+
+  tip: {
+    background: "#fff7ed",
+    padding: "14px",
+    borderRadius: "14px",
+    color: "#9a3412"
   },
 
   actions: {
-    marginTop: 40,
+    marginTop: "30px",
     display: "flex",
-    gap: 15
+    gap: "12px"
   },
 
-  editButton: {
-    padding: "12px 24px",
-    borderRadius: 14,
-    border: "1px solid #e4e7ec",
-    background: "white",
-    fontWeight: 600,
-    cursor: "pointer",
-    color: "#333"
-  },
-
-  deleteButton: {
-    padding: "12px 24px",
-    borderRadius: 14,
+  editBtn: {
+    flex: 1,
+    padding: "12px",
+    borderRadius: "14px",
     border: "none",
-    background: "#ff7a18",
+    background: "#2563eb",
     color: "white",
-    fontWeight: 700,
-    cursor: "pointer",
-    boxShadow: "0 8px 20px rgba(255,122,24,0.3)"
-  }
+    cursor: "pointer"
+  },
+
+  deleteBtn: {
+    flex: 1,
+    padding: "12px",
+    borderRadius: "14px",
+    border: "none",
+    background: "#ef4444",
+    color: "white",
+    cursor: "pointer"
+  },
+
+backBtn: {
+  marginBottom: "16px",
+  background: "transparent",
+  border: "none",
+  color: "#2563eb",
+  fontWeight: 600,
+  cursor: "pointer",
+  fontSize: "14px"
+},
+
+
 };
